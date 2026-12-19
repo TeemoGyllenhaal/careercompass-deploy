@@ -19,6 +19,7 @@ Phương pháp kỹ thuật (Phương án A - Local Hybrid):
 from __future__ import annotations
 
 import argparse
+import gc
 import io
 import json
 import logging
@@ -387,23 +388,35 @@ def preprocess_cv_image_for_ocr(image_bytes: bytes) -> Tuple[Any, Optional[int],
         return image_bytes, None, None
 
     h, w = img.shape[:2]
-    # Phóng đại ảnh chụp màn hình / ảnh nén độ phân giải nhỏ lên tối thiểu ~1800px chiều ngang
-    if 0 < w < 1600:
-        scale = min(2.2, 1800.0 / float(w))
+    max_ocr_width = int(os.getenv("OCR_MAX_WIDTH", "1400"))
+    # Phóng đại ảnh chụp màn hình / ảnh nén độ phân giải nhỏ vừa đủ đọc rõ,
+    # đồng thời thu nhỏ ảnh quá lớn để tránh tràn RAM khi chạy CRAFT trên CPU cloud.
+    if w > max_ocr_width:
+        scale = float(max_ocr_width) / float(w)
+        img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+        h, w = img.shape[:2]
+    elif 0 < w < 1200:
+        scale = min(1.8, float(max_ocr_width) / float(w))
         img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
         h, w = img.shape[:2]
 
     # Tăng tương phản cục bộ CLAHE trên kênh L (Luminance) để chữ đậm nét hơn trên nền sáng
     lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+    del img
     l_ch, a_ch, b_ch = cv2.split(lab)
+    del lab
     clahe = cv2.createCLAHE(clipLimit=1.8, tileGridSize=(8, 8))
     l_enhanced = clahe.apply(l_ch)
+    del l_ch
     enhanced = cv2.cvtColor(cv2.merge((l_enhanced, a_ch, b_ch)), cv2.COLOR_LAB2BGR)
+    del l_enhanced, a_ch, b_ch
 
     # Làm sắc nét nhẹ (Unsharp mask) tránh làm vỡ dấu tiếng Việt
     blurred = cv2.GaussianBlur(enhanced, (0, 0), sigmaX=1.0)
     sharpened = cv2.addWeighted(enhanced, 1.35, blurred, -0.35, 0)
+    del enhanced, blurred
     rgb = cv2.cvtColor(sharpened, cv2.COLOR_BGR2RGB)
+    del sharpened
     return rgb, int(w), int(h)
 
 
@@ -413,12 +426,35 @@ def extract_text_from_image_bytes(
     gpu: Optional[bool] = None,
 ) -> str:
     """
-    Tiền xử lý ảnh bằng OpenCV (upscale + CLAHE + tách cột tự động) và nhận diện văn bản
+    Tiền xử lý ảnh bằng OpenCV (resize kiểm soát RAM + CLAHE + tách cột tự động) và nhận diện văn bản
     tiếng Việt + tiếng Anh từ dữ liệu byte của ảnh (PNG/JPG/WEBP) bằng EasyOCR.
     """
     reader = EasyOCRSingleton.get_reader(languages=languages, gpu=gpu)
     prepared_img, img_w, img_h = preprocess_cv_image_for_ocr(image_bytes)
-    detections = reader.readtext(prepared_img, detail=1, paragraph=False)
+    canvas_size = int(os.getenv("OCR_CANVAS_SIZE", "1280"))
+    try:
+        try:
+            import torch  # type: ignore[import-untyped]
+
+            with torch.inference_mode():
+                detections = reader.readtext(
+                    prepared_img,
+                    detail=1,
+                    paragraph=False,
+                    canvas_size=canvas_size,
+                    batch_size=1,
+                )
+        except ImportError:
+            detections = reader.readtext(
+                prepared_img,
+                detail=1,
+                paragraph=False,
+                canvas_size=canvas_size,
+                batch_size=1,
+            )
+    finally:
+        del prepared_img
+        gc.collect()
     return _sort_easyocr_detections_into_lines(
         detections,
         image_width=img_w,
