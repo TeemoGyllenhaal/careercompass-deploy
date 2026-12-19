@@ -1,0 +1,82 @@
+@theme static {
+  --color-paper: oklch(98.2% 0.005 152);
+  --color-paper-2: oklch(95.2% 0.011 152);
+  --color-paper-3: oklch(90.5% 0.015 152);
+  --color-plate: oklch(99.5% 0.002 152);
+  --color-ink: oklch(18% 0.014 156);
+  --color-ink-2: oklch(34% 0.012 156);
+  --color-muted: oklch(46% 0.012 156);
+  --color-rule: oklch(84% 0.014 152);
+  --color-accent: oklch(44% 0.115 156);
+  --color-accent-hover: oklch(37% 0.115 156);
+  --color-accent-soft: oklch(94.5% 0.025 156);
+  --color-accent-ink: oklch(99.2% 0.004 152);
+  --color-focus: oklch(44% 0.145 156);
+  --color-success: oklch(44% 0.115 156);
+  --color-success-soft: oklch(94.5% 0.025 156);
+  --color-warning: oklch(46% 0.095 180);
+  --color-warning-soft: oklch(94.5% 0.02 180);
+  --color-error: oklch(47% 0.16 22);
+  --color-error-soft: oklch(95.5% 0.024 22);
+  --color-scrim: oklch(18% 0.014 156 / 0.48);
+
+  --font-display: "Onest", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Onest", ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: "JetBrains Mono", ui-monospace, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.2rem;
+  --text-xl: 1.44rem;
+  --text-2xl: 1.728rem;
+  --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem;
+  --text-display: 1.728rem;
+  --text-section: 1.2rem;
+  --text-title: 1rem;
+  --text-lead: 1rem;
+
+  --tracking-display: -0.02em;
+  --radius-card: 0px;
+  --radius-pill: 0px;
+  --shadow-card: 10px 10px 0 var(--color-paper-3);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+:root {
+  color-scheme: light;
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --space-4xl: 144px;
+
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+
+  --container: 1380px;
+  --gutter: 40px;
+  --gap-columns: 32px;
+  --rule-hair: 1px;
+  --rule-bar: 2px;
+  --display-weight: 700;
+
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+}

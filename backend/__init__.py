@@ -1,0 +1,2 @@
+"""CareerCompass AI - Backend Package."""
+

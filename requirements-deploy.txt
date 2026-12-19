@@ -1,0 +1,21 @@
+# CareerCompass — Lightweight Runtime Dependencies for Hugging Face Spaces (Docker)
+# Note: CPU-only torch and torchvision are installed first in Dockerfile to avoid ~2.5 GB CUDA bloat.
+
+fastapi>=0.115.0
+uvicorn>=0.30.0
+pydantic>=2.8.0
+python-multipart>=0.0.9
+
+# NLP, NER & Vector Search
+huggingface_hub>=0.24.0
+transformers>=4.44.0
+sentence-transformers>=3.0.0
+faiss-cpu>=1.8.0
+numpy>=1.26.0
+
+# Local CV Parser (Digital PDF + Image OCR + DOCX)
+PyMuPDF>=1.24.0
+opencv-python-headless>=4.10.0
+Pillow>=10.4.0
+easyocr>=1.7.1
+python-docx>=1.1.2

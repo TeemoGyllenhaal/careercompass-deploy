@@ -1,0 +1,58 @@
+name: Build and Push CareerCompass Image (GHCR)
+
+on:
+  workflow_dispatch:
+    inputs:
+      hf_ner_model_repo:
+        description: "Hugging Face Model Repo ID (e.g. your-hf-user/careercompass-ner-xlmr)"
+        required: true
+        type: string
+      image_tag:
+        description: "Docker image tag"
+        required: false
+        default: "latest"
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free up disk space on GitHub runner for PyTorch + NER weights
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Log in to GitHub Container Registry (ghcr.io)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract lowercase repository owner
+        id: meta
+        run: |
+          OWNER_LOWER="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          echo "image=ghcr.io/${OWNER_LOWER}/careercompass:${{ inputs.image_tag }}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push Docker image to GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.image }}
+          build-args: |
+            HF_NER_MODEL_REPO=${{ inputs.hf_ner_model_repo }}
+
+      - name: Print next Azure deploy command
+        run: |
+          echo "Docker image published: ${{ steps.meta.outputs.image }}"
+          echo "Lưu ý: Hãy đảm bảo package trên GitHub Packages ở chế độ Public, sau đó chạy:"
+          echo "  bash deploy/deploy_azure.sh --image ${{ steps.meta.outputs.image }} --model-repo ${{ inputs.hf_ner_model_repo }}"

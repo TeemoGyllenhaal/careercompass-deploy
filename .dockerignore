@@ -1,0 +1,30 @@
+# Keep Docker build context lean (~300 KB) and free of secrets or heavy local artifacts
+.git/
+.gitignore
+.env
+.env.*
+.agents/
+.ag-kit-backups/
+.agkit.json
+.hallmark/
+.specify/
+venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# Exclude frontend build/dependency caches (built cleanly in Docker stage 1)
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Exclude local datasets, training files, thesis docs, and model checkpoints
+data_pipeline/
+docs/
+evaluation/
+model_training/
+
+# Keep only the lightweight build-time model prefetch script from deploy/
+deploy/*
+!deploy/prefetch_models.py

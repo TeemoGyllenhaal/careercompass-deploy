@@ -1,0 +1,389 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Terrazzo (deal 2/3, seed multi-industry-skill-gap-analysis-9765·9146ccd0·2026-11-19·r0) · redesign: full
+ * nav: sticky top workbench bar · signature: CV-to-JD 5-entity skill gap ledger paired with Top-5 FAISS specification table · states: default, hover, focus, active, disabled, loading, empty, error · terrazzo: light botanical white-and-sage per user palette anchor, ink primary controls, square plate offset
+ * axes: light/geometric-sans/cool · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E5 S4 R5 V4 · weakest: S, anchored layout around the 5-entity CV extraction index beside the 1-vs-1 gap ledger and replaced orphan job cards with a full-width specification table */
+/* Hallmark · finish-review: subagent · 8 findings · 8 resolved · gap: Terrazzo ink primary controls, plate offset, and display hierarchy restored */
+/* Hallmark · reworded "Bước 1 — Hồ sơ ứng viên (CV)" to "01 Hồ sơ ứng viên (CV)" · 54 and 67 remove tracked-caps eyebrows and 19 removes em dashes */
+/* Hallmark · reworded "Bước 2 — Phân tích Lỗ hổng Kỹ năng (1-vs-1 Skill Gap Analysis)" to "02 Đối sánh kỹ năng với JD" · 54 and 67 remove tracked-caps eyebrows */
+/* Hallmark · reworded "Bước 3 — Hệ thống Gợi ý Việc làm (1-vs-N FAISS Vector Search)" to "03 Việc làm phù hợp" · 54 and 67 remove tracked-caps eyebrows */
+/* Hallmark · reworded "Đối sánh Skill Gap với JD này" to "Đối sánh" · 49a shortens action button to prevent wrapping */
+/* Hallmark · reworded "Đưa JD này lên Bảng Phân tích Lỗ hổng" to "Đối sánh JD này" · 49a shortens modal button to prevent wrapping */
+
+@import "tailwindcss";
+@import "./tokens.css";
+@import "./base.css" layer(base);
+
+.cc-shell {
+  width: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.cc-skip {
+  position: absolute;
+  left: var(--space-md);
+  top: calc(-1 * var(--space-3xl));
+  z-index: var(--z-toast);
+  padding: var(--space-xs) var(--space-md);
+  background: var(--color-ink);
+  color: var(--color-plate);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.cc-skip:focus-visible {
+  top: var(--space-md);
+}
+
+.cc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 40px;
+  padding: 0 var(--space-md);
+  border: var(--rule-hair) solid var(--color-ink);
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-plate);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .cc-btn:hover:not(:disabled) {
+    background: var(--color-ink-2);
+    border-color: var(--color-ink-2);
+  }
+}
+
+.cc-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.cc-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.cc-btn:disabled,
+.cc-btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.cc-btn[aria-busy="true"] {
+  cursor: progress;
+}
+
+.cc-btn--quiet {
+  background: transparent;
+  color: var(--color-ink);
+  border-color: var(--color-muted);
+}
+
+@media (hover: hover) {
+  .cc-btn--quiet:hover:not(:disabled) {
+    background: var(--color-paper-2);
+    border-color: var(--color-ink);
+  }
+}
+
+.cc-btn--ghost {
+  background: transparent;
+  color: var(--color-ink-2);
+  border-color: transparent;
+  padding-inline: var(--space-sm);
+}
+
+@media (hover: hover) {
+  .cc-btn--ghost:hover:not(:disabled) {
+    background: var(--color-paper-2);
+    border-color: transparent;
+    color: var(--color-ink);
+  }
+}
+
+.cc-btn--sm {
+  min-height: 36px;
+  padding-inline: var(--space-sm);
+}
+
+.cc-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  max-width: 100%;
+  border: var(--rule-hair) solid var(--color-muted);
+  background: var(--color-plate);
+}
+
+.cc-seg__btn {
+  min-height: 36px;
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-right: var(--rule-hair) solid var(--color-rule);
+  background: transparent;
+  color: var(--color-ink-2);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+
+.cc-seg__btn:last-child {
+  border-right: 0;
+}
+
+@media (hover: hover) {
+  .cc-seg__btn:hover:not(:disabled) {
+    background: var(--color-paper-2);
+    color: var(--color-ink);
+  }
+}
+
+.cc-seg__btn:active:not(:disabled) {
+  background: var(--color-paper-3);
+}
+
+.cc-seg__btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.cc-seg__btn[aria-pressed="true"] {
+  box-shadow: inset 0 -2px 0 var(--color-accent);
+  color: var(--color-accent);
+}
+
+.cc-field {
+  width: 100%;
+  border: var(--rule-hair) solid var(--color-muted);
+  border-radius: var(--radius-card);
+  background: var(--color-plate);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  outline: 2px solid transparent;
+  outline-offset: -3px;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .cc-field:hover:not(:disabled) {
+    background: var(--color-paper);
+  }
+}
+
+.cc-field:focus-visible {
+  border-color: var(--color-ink);
+  outline-color: var(--color-focus);
+  background: var(--color-plate);
+}
+
+.cc-field:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cc-select {
+  min-height: 40px;
+  padding: 0 var(--space-sm);
+  border: var(--rule-hair) solid var(--color-muted);
+  border-radius: var(--radius-card);
+  background: var(--color-plate);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  outline: 2px solid transparent;
+  outline-offset: -3px;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .cc-select:hover:not(:disabled) {
+    background: var(--color-paper-2);
+  }
+}
+
+.cc-select:focus-visible {
+  outline-color: var(--color-focus);
+  border-color: var(--color-ink);
+}
+
+.cc-dropzone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  width: 100%;
+  min-height: 76px;
+  padding: var(--space-sm) var(--space-md);
+  border: var(--rule-hair) dashed var(--color-muted);
+  background: var(--color-plate);
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .cc-dropzone:hover {
+    background: var(--color-accent-soft);
+    border-color: var(--color-accent);
+  }
+}
+
+.cc-dropzone:active {
+  background: var(--color-paper-2);
+}
+
+.cc-dropzone:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.cc-dropzone--drag {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+.cc-dropzone[aria-busy="true"],
+.cc-dropzone[aria-disabled="true"] {
+  opacity: 0.72;
+  cursor: progress;
+}
+
+.cc-plate-pane {
+  background: var(--color-plate);
+  border: var(--rule-bar) solid var(--color-ink);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-lg);
+}
+
+.cc-bar-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: var(--color-accent);
+  transition: transform var(--dur-short) var(--ease-out);
+}
+
+.cc-gauge-arc {
+  transition: stroke-dashoffset var(--dur-long) var(--ease-out);
+}
+
+.cc-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-accent);
+  border-top-color: transparent;
+  border-radius: 50%;
+  flex-shrink: 0;
+  animation: cc-spin 0.75s linear infinite;
+}
+
+@keyframes cc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cc-spec-row {
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .cc-spec-row:hover {
+    background: var(--color-accent-soft);
+  }
+}
+
+.cc-link {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .cc-link:hover {
+    color: var(--color-ink);
+  }
+}
+
+.cc-link:active {
+  color: var(--color-accent-hover);
+}
+
+.cc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: var(--space-md);
+  background: var(--color-scrim);
+}
+
+.cc-modal-panel {
+  width: 100%;
+  max-width: 46rem;
+  max-height: min(82dvh, 44rem);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-plate);
+  border: var(--rule-bar) solid var(--color-ink);
+  box-shadow: var(--shadow-card);
+}
+
+.cc-skeleton {
+  background: var(--color-paper-2);
+  animation: cc-pulse 1.4s var(--ease-in-out) infinite;
+}
+
+@keyframes cc-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-btn,
+  .cc-seg__btn,
+  .cc-field,
+  .cc-select,
+  .cc-dropzone,
+  .cc-bar-fill,
+  .cc-gauge-arc,
+  .cc-spec-row,
+  .cc-link {
+    transition: none;
+  }
+
+  .cc-skeleton {
+    animation: none;
+  }
+}
