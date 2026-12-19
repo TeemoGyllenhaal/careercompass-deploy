@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, AsyncIterator, Dict, List, Optional
 
 from fastapi import FastAPI, File, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -170,6 +171,16 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     để các request từ phía người dùng phản hồi tức thì.
     """
     logger.info("Đang khởi động CareerCompass AI Backend & nạp các mô hình AI...")
+    omp_threads_env = os.getenv("OMP_NUM_THREADS", "").strip()
+    if omp_threads_env.isdigit():
+        try:
+            import torch
+
+            n_threads = max(1, int(omp_threads_env))
+            torch.set_num_threads(n_threads)
+            logger.info(f"Đã giới hạn PyTorch CPU threads = {n_threads} theo OMP_NUM_THREADS.")
+        except Exception:
+            pass
     try:
         LocalNERExtractor.get_singleton()
         JobRecommender.get_singleton()
@@ -300,14 +311,21 @@ async def upload_and_parse_cv(
     filename = file.filename or "uploaded_cv.pdf"
     try:
         file_bytes = await file.read()
+        logger.info(f"Nhận file CV upload: '{filename}' ({len(file_bytes):,} bytes)")
         if len(file_bytes) > MAX_CV_UPLOAD_BYTES:
             raise HTTPException(
                 status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                 detail="File CV vượt quá dung lượng tối đa 10 MB. Vui lòng nén nhỏ file rồi thử lại.",
             )
-        parse_result = cv_parser_service.parse_bytes(
-            file_bytes=file_bytes,
-            filename=filename,
+        # Chạy đọc PDF/OCR nặng CPU trong threadpool để không làm treo event loop / health probe
+        parse_result = await run_in_threadpool(
+            cv_parser_service.parse_bytes,
+            file_bytes,
+            filename,
+        )
+        logger.info(
+            f"Đã đọc xong CV '{filename}': method={parse_result.extraction_method}, "
+            f"pages={parse_result.page_count}, chars={parse_result.char_count}"
         )
     except HTTPException:
         raise
@@ -324,7 +342,7 @@ async def upload_and_parse_cv(
         ) from exc
 
     cleaned_text = parse_result.cleaned_text
-    extracted_entities = extract_cv_entities(cleaned_text)
+    extracted_entities = await run_in_threadpool(extract_cv_entities, cleaned_text)
 
     # Bổ sung khóa đồng nghĩa 'EXP' trỏ tới 'EXPERIENCE' để tương thích với mọi client
     entities_payload: Dict[str, List[str]] = {
@@ -349,7 +367,7 @@ async def upload_and_parse_cv(
     status_code=status.HTTP_200_OK,
     tags=["2. Skill Gap Analysis (1-vs-1)"],
 )
-async def analyze_skill_gap_endpoint(
+def analyze_skill_gap_endpoint(
     payload: SkillGapRequest,
 ) -> SkillGapResponse:
     """
@@ -406,7 +424,7 @@ async def analyze_skill_gap_endpoint(
     status_code=status.HTTP_200_OK,
     tags=["3. Job Recommendation (1-vs-N)"],
 )
-async def recommend_jobs_endpoint(
+def recommend_jobs_endpoint(
     payload: RecommendJobsRequest,
 ) -> RecommendJobsResponse:
     """

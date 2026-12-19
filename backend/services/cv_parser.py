@@ -466,7 +466,7 @@ def extract_text_from_pdf_bytes(
     pdf_bytes: bytes,
     enable_ocr_fallback: bool = True,
     ocr_languages: Sequence[str] = ("vi", "en"),
-    ocr_dpi: int = 220,
+    ocr_dpi: Optional[int] = None,
 ) -> Tuple[str, int, str, List[str]]:
     """
     Bóc tách văn bản từ dữ liệu byte của file PDF bằng `PyMuPDF` (`fitz`).
@@ -487,6 +487,9 @@ def extract_text_from_pdf_bytes(
                 "Vui lòng chạy lệnh: ./venv/bin/pip install pymupdf"
             ) from exc
 
+    resolved_ocr_dpi = int(ocr_dpi or os.getenv("OCR_PDF_DPI", "150"))
+    max_ocr_pages = int(os.getenv("OCR_MAX_PAGES", "5"))
+    ocr_pages_processed = 0
     warnings_list: List[str] = []
     page_texts: List[str] = []
     used_ocr: bool = False
@@ -515,17 +518,21 @@ def extract_text_from_pdf_bytes(
             if len(digital_page_text) >= MIN_CHARS_FOR_DIGITAL_PDF_PAGE:
                 page_texts.append(digital_page_text)
                 used_digital_text = True
-            elif enable_ocr_fallback:
+            elif enable_ocr_fallback and ocr_pages_processed < max_ocr_pages:
+                ocr_pages_processed += 1
                 logger.info(
                     f"Trang PDF {page_idx + 1}/{page_count} có ít hơn {MIN_CHARS_FOR_DIGITAL_PDF_PAGE} ký tự text "
-                    f"(nghi ngờ PDF scan/ảnh). Đang chuyển sang EasyOCR ({ocr_dpi} DPI)..."
+                    f"(nghi ngờ PDF scan/ảnh). Đang chuyển sang EasyOCR ({resolved_ocr_dpi} DPI)..."
                 )
                 try:
-                    pixmap = page.get_pixmap(dpi=ocr_dpi, alpha=False)
+                    pixmap = page.get_pixmap(dpi=resolved_ocr_dpi, alpha=False)
                     png_bytes: bytes = pixmap.tobytes("png")
+                    del pixmap
                     ocr_page_text = extract_text_from_image_bytes(
                         png_bytes, languages=ocr_languages
                     )
+                    del png_bytes
+                    gc.collect()
                     if ocr_page_text.strip():
                         page_texts.append(ocr_page_text.strip())
                         used_ocr = True
