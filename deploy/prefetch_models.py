@@ -31,12 +31,34 @@ def prefetch_all() -> None:
     encoder.save(str(EMBEDDING_TARGET_DIR))
 
     # 2. Pre-bake EasyOCR Vietnamese + English weights into EASYOCR_MODULE_PATH
-    print("[2/3] Pre-downloading EasyOCR weights (vi, en)...")
+    #    and run a real smoke test with quantize=False to guarantee zero CPU crash at runtime
+    print("[2/3] Pre-downloading & smoke-testing EasyOCR weights (vi, en, quantize=False)...")
+    import cv2  # type: ignore[import-untyped]
     import easyocr  # type: ignore[import-untyped]
+    import numpy as np
 
     easyocr_dir = os.environ.get("EASYOCR_MODULE_PATH", "/home/user/.EasyOCR")
     Path(easyocr_dir).mkdir(parents=True, exist_ok=True)
-    easyocr.Reader(["vi", "en"], gpu=False, verbose=False, model_storage_directory=easyocr_dir)
+    reader = easyocr.Reader(
+        ["vi", "en"],
+        gpu=False,
+        verbose=False,
+        quantize=False,
+        model_storage_directory=easyocr_dir,
+    )
+    smoke_img = np.full((120, 420, 3), 255, dtype=np.uint8)
+    cv2.putText(
+        smoke_img,
+        "Python FastAPI 3 years",
+        (16, 72),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.9,
+        (0, 0, 0),
+        2,
+    )
+    smoke_res = reader.readtext(smoke_img, detail=0, canvas_size=640, mag_ratio=1.0)
+    print(f"      EasyOCR smoke test OK -> {smoke_res}")
+    del reader, smoke_img
 
     # 3. Pre-bake fine-tuned XLM-RoBERTa NER + FAISS index when HF_NER_MODEL_REPO is provided
     hf_repo = os.environ.get("HF_NER_MODEL_REPO", "").strip()

@@ -25,6 +25,7 @@ import json
 import logging
 import os
 import re
+import time
 import unicodedata
 import xml.etree.ElementTree as ET
 import zipfile
@@ -150,10 +151,11 @@ class EasyOCRSingleton:
                 gpu = False
 
         logger.info(
-            f"Đang khởi tạo EasyOCR Reader cho ngôn ngữ {list(lang_tuple)} (GPU={gpu})..."
+            f"Đang khởi tạo EasyOCR Reader cho ngôn ngữ {list(lang_tuple)} (GPU={gpu}, quantize=False)..."
         )
         storage_dir = os.getenv("EASYOCR_MODULE_PATH") or None
-        reader_kwargs: Dict[str, Any] = {"gpu": gpu, "verbose": False}
+        # Tắt quantize=False trên CPU để tránh lỗi crash/segfault của torch.ao.nn.quantized.dynamic trên PyTorch 2.x
+        reader_kwargs: Dict[str, Any] = {"gpu": gpu, "verbose": False, "quantize": False}
         if storage_dir:
             reader_kwargs["model_storage_directory"] = storage_dir
         cls._reader = easyocr.Reader(list(lang_tuple), **reader_kwargs)
@@ -432,6 +434,10 @@ def extract_text_from_image_bytes(
     reader = EasyOCRSingleton.get_reader(languages=languages, gpu=gpu)
     prepared_img, img_w, img_h = preprocess_cv_image_for_ocr(image_bytes)
     canvas_size = int(os.getenv("OCR_CANVAS_SIZE", "1280"))
+    t0 = time.perf_counter()
+    logger.info(
+        f"Bắt đầu EasyOCR readtext cho ảnh {img_w}x{img_h} (canvas_size={canvas_size})..."
+    )
     try:
         try:
             import torch  # type: ignore[import-untyped]
@@ -442,6 +448,7 @@ def extract_text_from_image_bytes(
                     detail=1,
                     paragraph=False,
                     canvas_size=canvas_size,
+                    mag_ratio=1.0,
                     batch_size=1,
                 )
         except ImportError:
@@ -450,11 +457,14 @@ def extract_text_from_image_bytes(
                 detail=1,
                 paragraph=False,
                 canvas_size=canvas_size,
+                mag_ratio=1.0,
                 batch_size=1,
             )
     finally:
         del prepared_img
         gc.collect()
+    elapsed = time.perf_counter() - t0
+    logger.info(f"EasyOCR hoàn tất: {len(detections)} khung chữ trong {elapsed:.2f}s.")
     return _sort_easyocr_detections_into_lines(
         detections,
         image_width=img_w,
