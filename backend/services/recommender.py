@@ -16,10 +16,13 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import os
 import re
+import unicodedata
+from collections import defaultdict, deque
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
@@ -48,6 +51,25 @@ SENIORITY_ORDER: Dict[str, int] = {
     "senior": 4,
     "manager": 5,
 }
+
+PRIMARY_INDUSTRY_ORDER: Tuple[str, ...] = (
+    "IT",
+    "Accounting",
+    "Marketing",
+    "Sales",
+    "HR",
+    "Design",
+    "Mechanical",
+)
+
+
+def _fold_vietnamese(text: str) -> str:
+    """Chuyển chuỗi tiếng Việt về chữ thường không dấu để tìm kiếm linh hoạt cả có dấu và không dấu."""
+    if not text:
+        return ""
+    lowered = text.lower().replace("đ", "d")
+    decomposed = unicodedata.normalize("NFD", lowered)
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
 
 
 def extract_core_cv_summary_for_embedding(cv_text: str, max_chars: int = 650) -> str:
@@ -478,6 +500,136 @@ class JobRecommender:
             )
 
         return recommendations
+
+    def list_recent_jobs(
+        self,
+        page: int = 1,
+        page_size: int = 10,
+        industry: Optional[str] = None,
+        query: Optional[str] = None,
+        exclude_ids: Optional[Sequence[str]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Trả về danh sách việc làm đang hoạt động xếp theo thời điểm cập nhật mới nhất -> cũ nhất,
+        hỗ trợ lọc theo ngành, tìm kiếm từ khóa (tiếng Việt có dấu & không dấu), loại trừ các ID
+        đã nằm trong Top 5 gợi ý và phân trang.
+        """
+        safe_page = max(1, int(page))
+        safe_page_size = max(1, min(50, int(page_size)))
+        excluded_set: Set[str] = {str(x).strip() for x in (exclude_ids or []) if str(x).strip()}
+        target_industry = industry.strip().lower() if industry and industry.strip() else None
+        query_tokens = [tok for tok in _fold_vietnamese((query or "").strip()).split() if tok]
+        query_patterns = [
+            re.compile(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])")
+            for tok in query_tokens
+        ]
+
+        # 1. Lọc và khử trùng các tin lặp tiêu đề + công ty (ưu tiên giữ bản ghi last_seen_at mới nhất)
+        sorted_meta = sorted(
+            enumerate(self.metadata),
+            key=lambda pair: str(pair[1].get("last_seen_at") or ""),
+            reverse=True,
+        )
+
+        filtered: List[Tuple[int, Dict[str, Any]]] = []
+        seen_signatures: Set[Tuple[str, str]] = set()
+
+        for idx_int, job_meta in sorted_meta:
+            job_id = str(job_meta.get("job_id") or f"job_{idx_int}")
+            if job_id in excluded_set:
+                continue
+
+            job_ind = str(job_meta.get("industry", "")).strip()
+            job_industries_raw = job_meta.get("industries")
+            job_industries = (
+                [str(i).strip().lower() for i in job_industries_raw if str(i).strip()]
+                if isinstance(job_industries_raw, list) and job_industries_raw
+                else [job_ind.lower()]
+            )
+            if target_industry and target_industry not in job_industries:
+                continue
+
+            title = str(job_meta.get("job_title", "")).strip()
+            company = str(job_meta.get("company_name", "")).strip()
+            skills_list = [str(s).strip() for s in (job_meta.get("skills") or []) if str(s).strip()]
+
+            if query_patterns:
+                searchable = _fold_vietnamese(
+                    f"{title} {company} {job_ind} {' '.join(skills_list)}"
+                )
+                if not all(pat.search(searchable) for pat in query_patterns):
+                    continue
+
+            # Gom trùng tin cùng công ty chỉ khác tag khu vực đầu tiêu đề (VD: [BÌNH CHÁNH], [TÂN BÌNH])
+            base_title = re.sub(r"^\[[^\]]+\]\s*", "", title.lower()).strip()
+            base_title = re.sub(r"\s+", " ", base_title)
+            comp_norm = re.sub(r"\s+", " ", company.lower()).strip()
+            sig = (base_title, comp_norm)
+            if sig in seen_signatures:
+                continue
+            seen_signatures.add(sig)
+
+            filtered.append((idx_int, job_meta))
+
+        # 2. Xếp theo ngày mới nhất -> cũ nhất; nếu xem tất cả 7 ngành không lọc từ khóa thì xen kẽ đều 7 ngành trong cùng 1 ngày
+        ordered: List[Tuple[int, Dict[str, Any]]] = []
+        if target_industry is None and not query_tokens:
+            by_day: Dict[str, List[Tuple[int, Dict[str, Any]]]] = defaultdict(list)
+            for item in filtered:
+                day_key = str(item[1].get("last_seen_at") or "")[:10]
+                by_day[day_key].append(item)
+
+            for day_key in sorted(by_day.keys(), reverse=True):
+                ind_queues: Dict[str, deque[Tuple[int, Dict[str, Any]]]] = defaultdict(deque)
+                for item in by_day[day_key]:
+                    ind_name = str(item[1].get("industry", "")).strip() or "Other"
+                    ind_queues[ind_name].append(item)
+
+                extra_inds = sorted(k for k in ind_queues.keys() if k not in PRIMARY_INDUSTRY_ORDER)
+                cycle_order = [k for k in PRIMARY_INDUSTRY_ORDER if k in ind_queues] + extra_inds
+
+                while cycle_order:
+                    next_cycle: List[str] = []
+                    for ind_name in cycle_order:
+                        q = ind_queues[ind_name]
+                        if q:
+                            ordered.append(q.popleft())
+                        if q:
+                            next_cycle.append(ind_name)
+                    cycle_order = next_cycle
+        else:
+            ordered = filtered
+
+        total = len(ordered)
+        total_pages = max(1, math.ceil(total / safe_page_size)) if total > 0 else 1
+        clamped_page = min(safe_page, total_pages)
+        start = (clamped_page - 1) * safe_page_size
+        page_slice = ordered[start : start + safe_page_size]
+
+        jobs_payload: List[Dict[str, Any]] = []
+        for idx_int, job_meta in page_slice:
+            jobs_payload.append(
+                {
+                    "job_id": str(job_meta.get("job_id") or f"job_{idx_int}"),
+                    "job_title": str(job_meta.get("job_title", "")).strip(),
+                    "company_name": str(job_meta.get("company_name", "")).strip(),
+                    "industry": str(job_meta.get("industry", "")).strip(),
+                    "source_portal": str(job_meta.get("source_portal", "")).strip(),
+                    "last_seen_at": str(job_meta.get("last_seen_at", "")).strip(),
+                    "seniority_level": str(job_meta.get("seniority_level", "")).strip(),
+                    "skills": list(job_meta.get("skills", []) or []),
+                    "job_url": str(job_meta.get("job_url", "")).strip(),
+                    "job_description": str(job_meta.get("job_description", "")),
+                }
+            )
+
+        return {
+            "total": total,
+            "page": clamped_page,
+            "page_size": safe_page_size,
+            "total_pages": total_pages,
+            "jobs": jobs_payload,
+        }
 
 
 def recommend_jobs(

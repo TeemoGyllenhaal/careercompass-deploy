@@ -1,12 +1,29 @@
 import React, { useEffect, useRef, useState } from "react";
 
-export default function JobCard({ job, rank, onSelectForComparison }) {
+function formatUpdatedDate(isoValue) {
+  if (!isoValue) return "—";
+  const datePart = String(isoValue).slice(0, 10);
+  const parts = datePart.split("-");
+  if (parts.length === 3) {
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+  return datePart;
+}
+
+export default function JobCard({
+  job,
+  rank,
+  mode = "recommended",
+  onSelectForComparison,
+}) {
   const [showFullModal, setShowFullModal] = useState(false);
   const triggerBtnRef = useRef(null);
   const closeBtnRef = useRef(null);
   const wasOpenRef = useRef(false);
 
+  const isRecent = mode === "recent";
   const scoreValue = Number(job.match_score ?? 0);
+  const formattedDate = formatUpdatedDate(job.last_seen_at);
   const rankCode = String(rank).padStart(2, "0");
 
   useEffect(() => {
@@ -39,19 +56,31 @@ export default function JobCard({ job, rank, onSelectForComparison }) {
               {job.industry}
             </span>
           </div>
-          <span className="text-xs text-muted lg:hidden">
-            Ngữ nghĩa:{" "}
-            <span className="num text-sm text-accent">
-              {scoreValue.toFixed(1)}%
+          {isRecent ? (
+            <span className="text-xs text-muted lg:hidden">
+              Cập nhật:{" "}
+              <span className="num text-ink-2">{formattedDate}</span>
             </span>
-          </span>
+          ) : (
+            <span className="text-xs text-muted lg:hidden">
+              Ngữ nghĩa:{" "}
+              <span className="num text-sm text-accent">
+                {scoreValue.toFixed(1)}%
+              </span>
+            </span>
+          )}
         </div>
 
         {/* Vị trí, công ty, lý do phù hợp */}
         <div className="min-w-0 space-y-1">
           <h3 className="text-ink leading-snug">{job.title}</h3>
-          <p className="text-xs text-ink-2 font-medium">{job.company}</p>
-          {job.fit_reason && (
+          <p className="text-xs text-ink-2 font-medium flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span>{job.company}</span>
+            {isRecent && job.source_portal && (
+              <span className="text-muted font-normal">· {job.source_portal}</span>
+            )}
+          </p>
+          {!isRecent && job.fit_reason && (
             <p className="text-xs text-muted leading-relaxed max-w-[65ch]">
               {job.fit_reason}
             </p>
@@ -75,15 +104,28 @@ export default function JobCard({ job, rank, onSelectForComparison }) {
           {job.industry}
         </div>
 
-        {/* Độ gần ngữ nghĩa (desktop) */}
-        <div
-          className="hidden lg:block text-right"
-          title="Độ tương đồng ngữ nghĩa giữa CV và JD từ FAISS; bấm 'Đối sánh' để chấm điểm đáp ứng chi tiết từng kỹ năng"
-        >
-          <span className="num text-base text-accent">
-            {scoreValue.toFixed(1)}%
-          </span>
-        </div>
+        {/* Độ gần ngữ nghĩa hoặc Ngày cập nhật (desktop) */}
+        {isRecent ? (
+          <div
+            className="hidden lg:block text-right"
+            title={
+              job.source_portal
+                ? `Ghi nhận từ ${job.source_portal} ngày ${formattedDate}`
+                : `Cập nhật ngày ${formattedDate}`
+            }
+          >
+            <span className="num text-xs text-ink-2">{formattedDate}</span>
+          </div>
+        ) : (
+          <div
+            className="hidden lg:block text-right"
+            title="Độ tương đồng ngữ nghĩa giữa CV và JD từ FAISS; bấm 'Đối sánh' để chấm điểm đáp ứng chi tiết từng kỹ năng"
+          >
+            <span className="num text-base text-accent">
+              {scoreValue.toFixed(1)}%
+            </span>
+          </div>
+        )}
 
         {/* Thao tác */}
         <div className="flex items-center lg:justify-end gap-2 pt-1 lg:pt-0">
@@ -123,12 +165,23 @@ export default function JobCard({ job, rank, onSelectForComparison }) {
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-3 text-xs">
                   <span className="font-medium text-ink-2">{job.industry}</span>
-                  <span className="text-ink-2">
-                    Độ gần ngữ nghĩa{" "}
-                    <span className="num text-accent">
-                      {scoreValue.toFixed(1)}%
+                  {isRecent ? (
+                    <>
+                      <span className="text-muted">
+                        Cập nhật <span className="num text-ink-2">{formattedDate}</span>
+                      </span>
+                      {job.source_portal && (
+                        <span className="text-muted">Nguồn: {job.source_portal}</span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-ink-2">
+                      Độ gần ngữ nghĩa{" "}
+                      <span className="num text-accent">
+                        {scoreValue.toFixed(1)}%
+                      </span>
                     </span>
-                  </span>
+                  )}
                 </div>
                 <h3 id={`job-modal-title-${rank}`} className="text-lg text-ink">
                   {job.title}

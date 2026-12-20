@@ -16,7 +16,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator, Dict, List, Optional
 
-from fastapi import FastAPI, File, HTTPException, UploadFile, status
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -157,6 +157,31 @@ class RecommendJobsResponse(BaseModel):
     jobs: List[RecommendedJobItem] = Field(
         ..., description="Danh sách các công việc gợi ý"
     )
+
+
+class RecentJobItem(BaseModel):
+    """Thông tin một công việc trong danh sách việc làm mới tuyển gần đây."""
+
+    id: str = Field(..., description="Mã định danh công việc")
+    title: str = Field(..., description="Tiêu đề vị trí tuyển dụng")
+    company: str = Field(..., description="Tên công ty tuyển dụng")
+    industry: str = Field(..., description="Ngành nghề")
+    source_portal: str = Field(default="", description="Cổng tuyển dụng nguồn")
+    last_seen_at: str = Field(default="", description="Thời điểm cập nhật gần nhất (ISO-8601)")
+    seniority_level: str = Field(default="", description="Cấp bậc kinh nghiệm")
+    skills: List[str] = Field(default_factory=list, description="Danh sách kỹ năng")
+    job_url: str = Field(default="", description="Đường dẫn gốc của tin tuyển dụng")
+    job_description: str = Field(default="", description="Toàn bộ nội dung JD để đối sánh")
+
+
+class RecentJobsResponse(BaseModel):
+    """Schema kết quả trả về của API 4: Danh sách việc làm mới tuyển có phân trang."""
+
+    total: int = Field(..., description="Tổng số công việc khớp bộ lọc")
+    page: int = Field(..., description="Trang hiện tại (1-indexed)")
+    page_size: int = Field(..., description="Số công việc mỗi trang")
+    total_pages: int = Field(..., description="Tổng số trang")
+    jobs: List[RecentJobItem] = Field(..., description="Danh sách công việc của trang hiện tại")
 
 
 # ============================================================================
@@ -468,6 +493,77 @@ def recommend_jobs_endpoint(
     return RecommendJobsResponse(
         total=len(formatted_jobs),
         jobs=formatted_jobs,
+    )
+
+
+@app.get(
+    "/api/v1/jobs/recent",
+    response_model=RecentJobsResponse,
+    status_code=status.HTTP_200_OK,
+    tags=["3. Job Recommendation (1-vs-N)"],
+)
+def list_recent_jobs_endpoint(
+    page: int = Query(default=1, ge=1, description="Số trang hiện tại (bắt đầu từ 1)"),
+    page_size: int = Query(default=10, ge=1, le=50, description="Số lượng công việc trên mỗi trang"),
+    industry: Optional[str] = Query(default=None, description="Lọc theo 1 trong 7 ngành nghề"),
+    q: Optional[str] = Query(
+        default=None,
+        max_length=120,
+        description="Từ khóa tìm kiếm theo chức danh, công ty hoặc kỹ năng",
+    ),
+    exclude_ids: Optional[str] = Query(
+        default=None,
+        description="Danh sách job_id cần loại trừ (phân tách bằng dấu phẩy, VD: Top 5 đã gợi ý)",
+    ),
+) -> RecentJobsResponse:
+    """
+    **API 4: Khám phá kho việc làm mới tuyển gần đây (xếp theo thời điểm cập nhật mới nhất -> cũ nhất)**
+    - Hỗ trợ tìm kiếm từ khóa tiếng Việt có dấu/không dấu, lọc theo 7 ngành, phân trang 10 tin/trang
+      và tự động loại trừ các vị trí đã hiển thị trong Top 5 gợi ý.
+    """
+    try:
+        recommender = JobRecommender.get_singleton()
+        excluded = (
+            [item.strip() for item in exclude_ids.split(",") if item.strip()]
+            if exclude_ids
+            else []
+        )
+        result = recommender.list_recent_jobs(
+            page=page,
+            page_size=page_size,
+            industry=industry,
+            query=q,
+            exclude_ids=excluded,
+        )
+    except Exception as exc:
+        logger.exception("Lỗi khi tải danh sách việc làm mới tuyển:")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Không thể tải danh sách việc làm mới tuyển: {exc}",
+        ) from exc
+
+    items = [
+        RecentJobItem(
+            id=str(item.get("job_id", "")),
+            title=str(item.get("job_title", "")),
+            company=str(item.get("company_name", "")),
+            industry=str(item.get("industry", "")),
+            source_portal=str(item.get("source_portal", "")),
+            last_seen_at=str(item.get("last_seen_at", "")),
+            seniority_level=str(item.get("seniority_level", "")),
+            skills=list(item.get("skills", [])),
+            job_url=str(item.get("job_url", "")),
+            job_description=str(item.get("job_description", "")),
+        )
+        for item in result["jobs"]
+    ]
+
+    return RecentJobsResponse(
+        total=int(result["total"]),
+        page=int(result["page"]),
+        page_size=int(result["page_size"]),
+        total_pages=int(result["total_pages"]),
+        jobs=items,
     )
 
 

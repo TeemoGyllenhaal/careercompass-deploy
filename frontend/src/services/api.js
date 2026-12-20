@@ -139,3 +139,36 @@ export async function fetchRecommendedJobs(cvText, topK = 5, industry = null) {
   return response.json();
 }
 
+/**
+ * 4. API Khám phá kho việc làm mới tuyển gần đây (phân trang, lọc ngành, tìm kiếm, loại trừ Top 5)
+ */
+export async function fetchRecentJobs({
+  page = 1,
+  pageSize = 10,
+  industry = null,
+  query = "",
+  excludeIds = [],
+} = {}) {
+  const params = new URLSearchParams();
+  params.set("page", String(page));
+  params.set("page_size", String(pageSize));
+  if (industry) {
+    params.set("industry", industry);
+  }
+  if (query && query.trim()) {
+    params.set("q", query.trim());
+  }
+  if (Array.isArray(excludeIds) && excludeIds.length > 0) {
+    params.set("exclude_ids", excludeIds.filter(Boolean).join(","));
+  }
+
+  const response = await fetch(`${API_BASE_URL}/jobs/recent?${params.toString()}`);
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(
+      errData.detail || `Lỗi tải danh sách việc làm mới tuyển (HTTP ${response.status})`
+    );
+  }
+  return response.json();
+}
+
