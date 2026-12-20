@@ -37,7 +37,7 @@ export default function GaugeChart({
     if (semVal !== null && semVal >= 50) {
       strokeColor = "var(--color-warning)";
       badgeClass = "bg-warning-soft text-warning";
-      statusLabel = "Tiềm năng — nên ứng tuyển";
+      statusLabel = "Đúng hướng — cần bổ sung";
     } else {
       strokeColor = "var(--color-error)";
       badgeClass = "bg-error-soft text-error";
@@ -93,12 +93,16 @@ export default function GaugeChart({
           {statusLabel}
         </span>
 
-        {semVal !== null && (
-          <p className="mt-1.5 text-xs text-muted text-center">
-            Tương đồng ngữ nghĩa:&nbsp;
-            <span className="num text-ink-2">{semVal.toFixed(1)}%</span>
-          </p>
-        )}
+        <p
+          className="mt-1.5 text-xs text-muted text-center"
+          title={
+            semVal !== null
+              ? `Tổng hợp 70% tiêu chí thực thể JD + 30% ngữ nghĩa (tương đồng ngữ nghĩa: ${semVal.toFixed(1)}%)`
+              : "Điểm đáp ứng các tiêu chí thực thể yêu cầu trong JD"
+          }
+        >
+          Độ đáp ứng yêu cầu JD
+        </p>
       </div>
 
       {/* Điểm thành phần theo 5 nhóm */}

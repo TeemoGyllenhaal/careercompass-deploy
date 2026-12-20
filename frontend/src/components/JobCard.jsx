@@ -30,8 +30,8 @@ export default function JobCard({ job, rank, onSelectForComparison }) {
 
   return (
     <>
-      <article className="cc-spec-row grid grid-cols-1 lg:grid-cols-[3rem_minmax(0,1fr)_8rem_5.5rem_11.5rem] items-start lg:items-center gap-3 lg:gap-5 py-4 px-3 border-b border-rule">
-        {/* Hạng (kèm ngành & điểm tương đồng trên mobile/tablet) */}
+      <article className="cc-spec-row grid grid-cols-1 lg:grid-cols-[3rem_minmax(0,1fr)_8rem_8.5rem_11.5rem] items-start lg:items-center gap-3 lg:gap-5 py-4 px-3 border-b border-rule">
+        {/* Hạng (kèm ngành & độ gần ngữ nghĩa trên mobile/tablet) */}
         <div className="flex items-center justify-between gap-3 lg:block">
           <div className="flex items-center gap-2.5">
             <span className="num text-sm text-muted">#{rankCode}</span>
@@ -39,8 +39,11 @@ export default function JobCard({ job, rank, onSelectForComparison }) {
               {job.industry}
             </span>
           </div>
-          <span className="num text-sm text-accent lg:hidden">
-            {scoreValue.toFixed(1)}%
+          <span className="text-xs text-muted lg:hidden">
+            Ngữ nghĩa:{" "}
+            <span className="num text-sm text-accent">
+              {scoreValue.toFixed(1)}%
+            </span>
           </span>
         </div>
 
@@ -72,8 +75,11 @@ export default function JobCard({ job, rank, onSelectForComparison }) {
           {job.industry}
         </div>
 
-        {/* Điểm tương đồng (desktop) */}
-        <div className="hidden lg:block text-right">
+        {/* Độ gần ngữ nghĩa (desktop) */}
+        <div
+          className="hidden lg:block text-right"
+          title="Độ tương đồng ngữ nghĩa giữa CV và JD từ FAISS; bấm 'Đối sánh' để chấm điểm đáp ứng chi tiết từng kỹ năng"
+        >
           <span className="num text-base text-accent">
             {scoreValue.toFixed(1)}%
           </span>
@@ -118,7 +124,7 @@ export default function JobCard({ job, rank, onSelectForComparison }) {
                 <div className="flex flex-wrap items-center gap-3 text-xs">
                   <span className="font-medium text-ink-2">{job.industry}</span>
                   <span className="text-ink-2">
-                    Tương đồng{" "}
+                    Độ gần ngữ nghĩa{" "}
                     <span className="num text-accent">
                       {scoreValue.toFixed(1)}%
                     </span>

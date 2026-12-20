@@ -336,11 +336,11 @@ export default function App() {
           </div>
 
           {/* Đầu bảng cho màn hình desktop */}
-          <div className="hidden lg:grid lg:grid-cols-[3rem_minmax(0,1fr)_8rem_5.5rem_11.5rem] gap-5 px-3 py-2 border-t border-b border-rule text-xs font-medium text-muted">
+          <div className="hidden lg:grid lg:grid-cols-[3rem_minmax(0,1fr)_8rem_8.5rem_11.5rem] gap-5 px-3 py-2 border-t border-b border-rule text-xs font-medium text-muted">
             <span>Hạng</span>
             <span>Vị trí và lý do phù hợp</span>
             <span>Ngành</span>
-            <span className="text-right">Tương đồng</span>
+            <span className="text-right">Độ gần ngữ nghĩa</span>
             <span className="text-right">Thao tác</span>
           </div>
 
